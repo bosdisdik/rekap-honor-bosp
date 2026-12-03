@@ -54,6 +54,8 @@
   .kosong { text-align: center; color: #5a6a78; padding: 18px 0; }
   @media (max-width: 640px) { table, thead, tbody, th, td, tr { display: block; } th { display: none; } td { border: none; padding: 3px 6px; } tr { border-bottom: 2px solid #e3e9ef; padding: 6px 0; } }
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.kec-title{margin:16px 0 6px;font-size:14.5px;color:#0b5394}
+.daftar-sekolah{margin:0;padding-left:18px;font-size:13.5px;line-height:1.65}
 .upload-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .upload-row input[type=file]{flex:1;min-width:200px}
 .btn-template{background:#fff;border:1.5px solid #1273c8;color:#0b5394;padding:9px 14px;border-radius:8px;font-weight:700;font-size:13.5px;text-decoration:none;white-space:nowrap;cursor:pointer}
@@ -97,6 +99,10 @@
   <div id="pratinjau"></div>
   <div id="pesan" class="ketemu"></div>
   <button id="btnKirim" class="btn">Kirim Data Rekap</button>
+ </section>
+ <section class="card">
+  <h2>Sekolah yang Sudah Mengirim Data</h2>
+  <div id="daftarTerkirim"><p>Sedang memuat daftar...</p></div>
  </section>
 </main>
 <footer><p>Data terkirim langsung ke Dinas Pendidikan Kabupaten Deli Serdang dan tergabung dalam satu spreadsheet rekap. Simpan salinan file Excel sekolah Anda sebagai arsip.</p></footer>
@@ -216,6 +222,29 @@ $('btnKirim').addEventListener('click', async () => {
   }
   btn.disabled = false; btn.textContent = 'Kirim Data Rekap';
 });
+
+// ===== DAFTAR SEKOLAH YANG SUDAH MENGIRIM (per kecamatan) =====
+function terimaDaftar(res) {
+  const kotak = $('daftarTerkirim');
+  if (!res || !res.ok) { kotak.innerHTML = '<p>Daftar belum bisa dimuat.</p>'; return; }
+  const daftar = res.sekolah || [];
+  if (!daftar.length) { kotak.innerHTML = '<p>Belum ada sekolah yang mengirim data.</p>'; return; }
+  const grup = {};
+  daftar.forEach(s => { (grup[s.kecamatan] = grup[s.kecamatan] || []).push(s); });
+  let h = '<p>Total: <b>' + daftar.length + ' sekolah</b> sudah mengirim data.</p>';
+  Object.keys(grup).sort().forEach(kec => {
+    const arr = grup[kec].slice().sort((a, b) => a.nama.localeCompare(b.nama));
+    h += '<h3 class="kec-title">' + kec + ' (' + arr.length + ' sekolah)</h3><ul class="daftar-sekolah">' +
+      arr.map(s => '<li>' + s.npsn + ' — ' + s.nama + '</li>').join('') + '</ul>';
+  });
+  kotak.innerHTML = h;
+}
+(function () {
+  const s = document.createElement('script');
+  s.src = SCRIPT_URL + '?mode=terkirim&callback=terimaDaftar';
+  s.onerror = function () { $('daftarTerkirim').innerHTML = '<p>Daftar belum bisa dimuat.</p>'; };
+  document.body.appendChild(s);
+})();
 </script>
 </body>
 </html>
