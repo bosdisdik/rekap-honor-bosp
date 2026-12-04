@@ -101,12 +101,17 @@
   <button id="btnKirim" class="btn">Kirim Data Rekap</button>
  </section>
  <section class="card">
+  <h2>Persentase Sekolah yang Sudah Mengirim per Kecamatan</h2>
+  <div id="statistikKecamatan"><p>Sedang memuat statistik...</p></div>
+  <p style="font-size:12px;color:#6b7280">Persentase dihitung dari 614 sekolah negeri dalam database, berdasarkan sekolah yang sudah mengirim rekap honor.</p>
+ </section>
+ <section class="card">
   <h2>Sekolah yang Sudah Mengirim Data</h2>
   <div id="daftarTerkirim"><p>Sedang memuat daftar...</p></div>
  </section>
   <footer style="text-align:center;padding:6px 10px 22px;color:#6b7280;font-size:13px">©bsb</footer>
 </main>
-<footer><p>Data terkirim langsung ke Dinas Pendidikan Kabupaten Deli Serdang dan tergabung dalam satu spreadsheet rekap. Simpan salinan file Excel sekolah Anda sebagai arsip.</p></footer>
+<footer style="text-align:center;padding:0 16px 20px;color:#6b7280;font-size:13px"><p style="text-align:center">Data terkirim langsung ke Dinas Pendidikan Kabupaten Deli Serdang dan tergabung dalam satu spreadsheet rekap. Simpan salinan file Excel sekolah Anda sebagai arsip.</p></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyT0iAMMAMf-ANSVt3S28U-yllenKpTLLGBgXEmZjrZGYXk6G9tbyzHgk8C_f13fVP8/exec';
@@ -225,17 +230,48 @@ $('btnKirim').addEventListener('click', async () => {
 });
 
 // ===== DAFTAR SEKOLAH YANG SUDAH MENGIRIM (per kecamatan) =====
+function namaKec(k) { return String(k || '').replace(/^KEC\.\s*/i, ''); }
+
+function tampilkanStatistik(daftar) {
+  const wadah = $('statistikKecamatan');
+  if (!wadah) return;
+  const totalDb = {}, npsnDb = {};
+  DB_SEKOLAH.forEach(s => { totalDb[s[1]] = (totalDb[s[1]] || 0) + 1; npsnDb[s[0]] = true; });
+  const masuk = {};
+  let totalMasuk = 0;
+  (daftar || []).forEach(s => {
+    if (!npsnDb[s.npsn]) return;
+    masuk[s.kecamatan] = (masuk[s.kecamatan] || 0) + 1;
+    totalMasuk++;
+  });
+  function baris(label, m, total, tebal) {
+    const persen = total > 0 ? Math.round(m / total * 1000) / 10 : 0;
+    const gaya = tebal ? 'font-weight:700;' : '';
+    return '<div style="margin:10px 0;">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;' + gaya + '">' +
+      '<span>' + label + '</span><span>' + m + ' dari ' + total + ' (' + String(persen).replace('.', ',') + '%)</span></div>' +
+      '<div style="background:#e5e7eb;border-radius:999px;height:12px;overflow:hidden;margin-top:4px;">' +
+      '<div style="background:#d97706;height:100%;width:' + Math.min(100, persen) + '%;"></div></div></div>';
+  }
+  let html = baris('SEMUA KECAMATAN', totalMasuk, DB_SEKOLAH.length, true);
+  Object.keys(totalDb).sort((a, b) => namaKec(a).localeCompare(namaKec(b))).forEach(kec => {
+    html += baris(namaKec(kec), masuk[kec] || 0, totalDb[kec], false);
+  });
+  wadah.innerHTML = html;
+}
+
 function terimaDaftar(res) {
   const kotak = $('daftarTerkirim');
-  if (!res || !res.ok) { kotak.innerHTML = '<p>Daftar belum bisa dimuat.</p>'; return; }
+  if (!res || !res.ok) { kotak.innerHTML = '<p>Daftar belum bisa dimuat.</p>'; $('statistikKecamatan').innerHTML = '<p>Statistik belum bisa dimuat.</p>'; return; }
   const daftar = res.sekolah || [];
+  tampilkanStatistik(daftar);
   if (!daftar.length) { kotak.innerHTML = '<p>Belum ada sekolah yang mengirim data.</p>'; return; }
   const grup = {};
   daftar.forEach(s => { (grup[s.kecamatan] = grup[s.kecamatan] || []).push(s); });
   let h = '<p>Total: <b>' + daftar.length + ' sekolah</b> sudah mengirim data.</p>';
   Object.keys(grup).sort().forEach(kec => {
     const arr = grup[kec].slice().sort((a, b) => a.nama.localeCompare(b.nama));
-    h += '<h3 class="kec-title">' + kec + ' (' + arr.length + ' sekolah)</h3><ul class="daftar-sekolah">' +
+    h += '<h3 class="kec-title">' + namaKec(kec) + ' (' + arr.length + ' sekolah)</h3><ul class="daftar-sekolah">' +
       arr.map(s => '<li>' + s.npsn + ' — ' + s.nama + '</li>').join('') + '</ul>';
   });
   kotak.innerHTML = h;
@@ -243,7 +279,7 @@ function terimaDaftar(res) {
 (function () {
   const s = document.createElement('script');
   s.src = SCRIPT_URL + '?mode=terkirim&callback=terimaDaftar';
-  s.onerror = function () { $('daftarTerkirim').innerHTML = '<p>Daftar belum bisa dimuat.</p>'; };
+  s.onerror = function () { $('daftarTerkirim').innerHTML = '<p>Daftar belum bisa dimuat.</p>'; $('statistikKecamatan').innerHTML = '<p>Statistik belum bisa dimuat.</p>'; };
   document.body.appendChild(s);
 })();
 </script>
